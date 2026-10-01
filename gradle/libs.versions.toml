@@ -1,6 +1,6 @@
 [versions]
-iridium-conventions = "0.0.1"
-iridium = "0.1.0"
+iridium-conventions = "0.0.2"
+iridium = "0.0.1"
 iridium-log = "0.0.1"
 swagger = "2.2.54"
 
