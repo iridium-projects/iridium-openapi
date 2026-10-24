@@ -1,17 +1,40 @@
 plugins {
-    alias(libs.plugins.iridium.conventions)
+    alias(libs.plugins.iridium.extension)
 }
 
 dependencies {
-    api(libs.iridium.core)
-    api(libs.iridium.web)
-    api(libs.iridium.log)
-    api(libs.iridium.config)
-    compileOnly(libs.iridium.codegen)
-    annotationProcessor(libs.iridium.codegen)
-    annotationProcessor(libs.iridium.core)
-    annotationProcessor(libs.iridium.web)
-    annotationProcessor(libs.iridium.config)
-
     api(libs.swagger.core)
+}
+
+repositories {
+    maven {
+        url = uri("https://nexus.int.yyuh.de/repository/maven-public")
+    }
+    maven {
+        url = uri("https://nexus.int.yyuh.de/repository/maven-snapshots")
+    }
+}
+
+extensions.configure<org.gradle.api.publish.PublishingExtension> {
+    repositories.clear()
+    repositories {
+        maven {
+            name = "nexusDeploy"
+            url = uri(
+                if (version.toString().endsWith("-SNAPSHOT")) {
+                    "https://nexus.int.yyuh.de/repository/maven-snapshots"
+                } else {
+                    "https://nexus.int.yyuh.de/repository/maven-releases"
+                },
+            )
+            credentials(org.gradle.api.artifacts.repositories.PasswordCredentials::class.java) {
+                username = providers.gradleProperty("nexusUsername").orNull
+                password = providers.gradleProperty("nexusPassword").orNull
+            }
+        }
+    }
+}
+
+tasks.withType(org.gradle.api.publish.maven.tasks.PublishToMavenRepository::class.java).configureEach {
+    enabled = repository.name == "nexusDeploy"
 }
