@@ -1,16 +1,9 @@
 [versions]
-iridium-conventions = "0.0.2"
-iridium = "0.0.1"
-iridium-log = "0.0.1"
+iridium-gradle = "0.0.1"
 swagger = "2.2.54"
 
 [libraries]
-iridium-core = { module = "cc.asylum:iridium-core", version.ref = "iridium" }
-iridium-web = { module = "cc.asylum:iridium-web", version.ref = "iridium" }
-iridium-config = { module = "cc.asylum:iridium-config", version.ref = "iridium" }
-iridium-codegen = { module = "cc.asylum:iridium-codegen", version.ref = "iridium" }
-iridium-log = { module = "cc.asylum:iridium-log", version.ref = "iridium-log" }
 swagger-core = { module = "io.swagger.core.v3:swagger-core", version.ref = "swagger" }
 
 [plugins]
-iridium-conventions = { id = "iridium.conventions", version.ref = "iridium-conventions" }
+iridium-extension = { id = "iridium.extension", version.ref = "iridium-gradle" }

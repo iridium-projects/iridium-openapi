@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    api("cc.asylum:iridium-web")
     api(libs.swagger.core)
 }
 

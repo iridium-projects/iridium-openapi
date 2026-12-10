@@ -1,4 +1,9 @@
 pluginManagement {
+    plugins {
+        id("org.gradle.toolchains.foojay-resolver-convention") version "0.10.0"
+        id("iridium.dev") version "0.0.5"
+    }
+
     if (settings.rootDir.name != "iridium") {
         val conventions = file("../iridium-conventions")
         if (conventions.resolve("settings.gradle.kts").isFile) {
@@ -8,25 +13,15 @@ pluginManagement {
         if (gradle.resolve("settings.gradle.kts").isFile) {
             includeBuild(gradle)
         }
+        val framework = file("../iridium-framework")
+        if (framework.resolve("settings.gradle.kts").isFile) {
+            includeBuild(gradle)
+        }
     }
 
     repositories {
-        maven {
-            url = uri("https://nexus.int.yyuh.de/repository/maven-public")
-        }
-        maven {
-            url = uri("https://nexus.int.yyuh.de/repository/maven-snapshots")
-        }
-        maven {
-            url = uri("https://maven.iridium4j.io/releases")
-        }
         gradlePluginPortal()
     }
-}
-
-plugins {
-    id("org.gradle.toolchains.foojay-resolver-convention") version "0.10.0"
-    id("iridium.dev") version "0.0.5"
 }
 
 rootProject.name = "iridium-openapi"

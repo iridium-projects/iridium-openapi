@@ -23,11 +23,11 @@ public final class OpenAPIWebRegistrar implements WebRegistrar {
     final String ui = swaggerUi(specPath);
     final String[] spec = new String[1];
 
-    router.register("GET", uiPath, request -> Response.ok()
+    router.register("GET", uiPath, _ -> Response.ok()
         .header("Content-Type", "text/html; charset=utf-8")
         .body(ui));
 
-    router.register("GET", specPath, request -> {
+    router.register("GET", specPath, _ -> {
       if (spec[0] == null) {
         spec[0] = Json.pretty(service.buildOpenAPI(config, router));
       }
