@@ -34,15 +34,11 @@ import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import java.lang.annotation.Annotation;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Generates an {@link OpenApiMetadataProvider} from the OpenAPI annotations
- * placed on controller methods. The generated provider is discovered at runtime
- * and merged into the generated specification.
- */
 @Service
 public final class OpenApiProcessor extends Processor {
 
@@ -63,8 +59,11 @@ public final class OpenApiProcessor extends Processor {
       return;
     }
 
-    final Set<TypeElement> controllers = Elements.annotatedTypes(
-        processing.round(), RestController.class, ElementKind.CLASS);
+    final Set<TypeElement> controllers = new LinkedHashSet<>();
+    controllers.addAll(Elements.annotatedTypes(
+        processing.round(), RestController.class, ElementKind.CLASS));
+    controllers.addAll(Elements.annotatedTypes(
+        processing.round(), RestController.class, ElementKind.INTERFACE));
 
     if (controllers.isEmpty()) {
       return;
