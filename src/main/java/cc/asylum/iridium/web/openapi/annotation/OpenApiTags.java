@@ -12,5 +12,8 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.CLASS)
 public @interface OpenApiTags {
 
+  /**
+   * The repeated tags.
+   */
   OpenApiTag[] value();
 }

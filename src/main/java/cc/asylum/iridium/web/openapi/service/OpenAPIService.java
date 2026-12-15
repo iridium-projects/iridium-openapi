@@ -38,16 +38,28 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.ServiceLoader;
 
+/**
+ * Builds an OpenAPI document from the registered routes and the generated
+ * documentation metadata.
+ */
 @Slf4j
 public final class OpenAPIService {
 
   private final Map<String, OpenApiOperationDoc> operations = new LinkedHashMap<>();
   private final List<OpenApiTagDoc> tags = new ArrayList<>();
 
+  /**
+   * Creates a service backed by the providers discovered on the classpath.
+   */
   public OpenAPIService() {
     this(providers());
   }
 
+  /**
+   * Creates a service backed by the given metadata providers.
+   *
+   * @param providers the metadata providers
+   */
   public OpenAPIService(final List<OpenApiMetadataProvider> providers) {
     for (final OpenApiMetadataProvider provider : providers) {
       for (final OpenApiOperationDoc operation : provider.operations()) {
@@ -58,6 +70,13 @@ public final class OpenAPIService {
     }
   }
 
+  /**
+   * Builds the OpenAPI document for the routes of the given router.
+   *
+   * @param openAPIConfig the document configuration
+   * @param router the application router
+   * @return the generated OpenAPI document
+   */
   public OpenAPI buildOpenAPI(final OpenAPIConfig openAPIConfig, final Router router) {
     final OpenAPI openAPI = new OpenAPI().info(new Info()
         .title(openAPIConfig.title())

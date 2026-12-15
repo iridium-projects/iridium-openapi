@@ -11,9 +11,17 @@ import cc.asylum.iridium.web.router.Router;
 import cc.asylum.iridium.web.webserver.WebRegistrar;
 import io.swagger.v3.core.util.Json;
 
+/**
+ * Registers the Swagger UI and OpenAPI document routes.
+ */
 @Internal
 public final class OpenAPIWebRegistrar implements WebRegistrar {
 
+  /**
+   * Registers the UI and document routes on the router.
+   *
+   * @param router the application router
+   */
   @Override
   public void register(final Router router) {
     final OpenAPIConfig config = BeanPool.instance().get(OpenAPIConfig.class);

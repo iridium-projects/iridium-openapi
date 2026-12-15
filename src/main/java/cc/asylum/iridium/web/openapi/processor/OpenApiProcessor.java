@@ -39,11 +39,20 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+/**
+ * Generates {@link OpenApiMetadataProvider} implementations from the
+ * {@code @OpenApi} annotations of controller methods.
+ */
 @Service
 public final class OpenApiProcessor extends Processor {
 
   private boolean generated;
 
+  /**
+   * Returns the annotations whose elements this processor handles.
+   *
+   * @return the supported annotation types
+   */
   @Override
   public Set<String> getSupportedAnnotationTypes() {
     return Set.of(
@@ -53,6 +62,11 @@ public final class OpenApiProcessor extends Processor {
         OpenApiTags.class.getCanonicalName());
   }
 
+  /**
+   * Collects controller documentation and generates the metadata provider.
+   *
+   * @param processing the processing context
+   */
   @Override
   protected void process(final Processing processing) {
     if (generated) {
