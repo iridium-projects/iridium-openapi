@@ -5,7 +5,7 @@ import cc.asylum.forgery.expr.LocalExpr;
 import cc.asylum.forgery.stmt.Block;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.Processor;
-import cc.asylum.iridium.codegen.Service;
+import cc.asylum.iridium.codegen.ServiceProvider;
 import cc.asylum.iridium.codegen.code.Exprs;
 import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.codegen.model.Elements;
@@ -43,7 +43,7 @@ import java.util.Set;
  * Generates {@link OpenApiMetadataProvider} implementations from the
  * {@code @OpenApi} annotations of controller methods.
  */
-@Service
+@ServiceProvider
 public final class OpenApiProcessor extends Processor {
 
   private boolean generated;
@@ -220,7 +220,10 @@ public final class OpenApiProcessor extends Processor {
       final Set<TypeElement> controllers,
       final List<OpenApiOperationDoc> operations,
       final List<OpenApiTagDoc> tags) {
-    final String pkg = Elements.generatedPackage(processing.elements(), controllers);
+    final List<TypeElement> roots = Elements.rootTypes(
+        processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
+    final String pkg = Elements.generatedPackage(
+        processing.elements(), roots.isEmpty() ? controllers : roots, "openapi");
     final String name = "OpenApiMetadataGenerated";
     final TypeElement[] origins = controllers.toArray(TypeElement[]::new);
 
