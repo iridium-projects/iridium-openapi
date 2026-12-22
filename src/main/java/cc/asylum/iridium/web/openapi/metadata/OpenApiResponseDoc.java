@@ -1,5 +1,7 @@
 package cc.asylum.iridium.web.openapi.metadata;
 
+import cc.asylum.iridium.web.openapi.OpenApiDefaults;
+
 /**
  * Documentation for a response.
  */
@@ -7,9 +9,9 @@ public final class OpenApiResponseDoc {
 
   private final String code;
   private String description;
-  private String mediaType = "application/json";
+  private String mediaType = OpenApiDefaults.DEFAULT_MEDIA_TYPE;
   private String example;
-  private String exampleName = "example";
+  private String exampleName = OpenApiDefaults.DEFAULT_EXAMPLE_NAME;
 
   /**
    * Creates documentation for a response.

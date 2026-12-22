@@ -7,4 +7,5 @@ plugins {
 
 dependencies {
     api(iridiumLibs.swagger.core)
+    testImplementation("cc.asylum:iridium-codegen")
 }

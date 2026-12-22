@@ -1,6 +1,7 @@
 package cc.asylum.iridium.web.openapi.annotation;
 
-import java.lang.annotation.ElementType;
+import cc.asylum.iridium.web.openapi.OpenApiDefaults;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
@@ -23,7 +24,7 @@ public @interface OpenApiParameter {
    * Location of the parameter: {@code query}, {@code path}, {@code header} or
    * {@code cookie}.
    */
-  String in() default "query";
+  String in() default OpenApiDefaults.DEFAULT_PARAMETER_IN;
 
   /**
    * Description of the parameter.

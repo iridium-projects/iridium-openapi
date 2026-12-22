@@ -1,6 +1,7 @@
 package cc.asylum.iridium.web.openapi.metadata;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -115,7 +116,7 @@ public final class OpenApiOperationDoc {
    * @return the tags
    */
   public List<String> tags() {
-    return tags;
+    return Collections.unmodifiableList(tags);
   }
 
   /**
@@ -175,7 +176,7 @@ public final class OpenApiOperationDoc {
    * @return the parameters
    */
   public List<OpenApiParameterDoc> parameters() {
-    return parameters;
+    return Collections.unmodifiableList(parameters);
   }
 
   /**
@@ -215,7 +216,7 @@ public final class OpenApiOperationDoc {
    * @return the responses
    */
   public List<OpenApiResponseDoc> responses() {
-    return responses;
+    return Collections.unmodifiableList(responses);
   }
 
   /**

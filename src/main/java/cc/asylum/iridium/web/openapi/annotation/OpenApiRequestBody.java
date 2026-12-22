@@ -1,6 +1,7 @@
 package cc.asylum.iridium.web.openapi.annotation;
 
-import java.lang.annotation.ElementType;
+import cc.asylum.iridium.web.openapi.OpenApiDefaults;
+
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
@@ -26,7 +27,7 @@ public @interface OpenApiRequestBody {
   /**
    * Media type of the request body.
    */
-  String mediaType() default "application/json";
+  String mediaType() default OpenApiDefaults.DEFAULT_MEDIA_TYPE;
 
   /**
    * Example request body. JSON examples are emitted as structured values,
@@ -37,5 +38,5 @@ public @interface OpenApiRequestBody {
   /**
    * Name of the example shown in the documentation.
    */
-  String exampleName() default "example";
+  String exampleName() default OpenApiDefaults.DEFAULT_EXAMPLE_NAME;
 }
