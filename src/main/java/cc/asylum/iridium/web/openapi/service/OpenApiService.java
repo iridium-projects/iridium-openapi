@@ -1,13 +1,13 @@
 package cc.asylum.iridium.web.openapi.service;
 
 import cc.asylum.iridium.core.component.Component;
+import cc.asylum.iridium.core.util.ServiceUtils;
 import cc.asylum.iridium.web.openapi.config.OpenApiConfig;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiMetadataProvider;
 import cc.asylum.iridium.web.router.Router;
 import io.swagger.v3.oas.models.OpenAPI;
 
 import java.util.List;
-import java.util.ServiceLoader;
 
 /**
  * Builds an OpenAPI document from the registered routes and the generated
@@ -23,10 +23,7 @@ public final class OpenApiService {
    * classpath.
    */
   public OpenApiService() {
-    final List<OpenApiMetadataProvider> providers = ServiceLoader.load(OpenApiMetadataProvider.class)
-        .stream()
-        .map(ServiceLoader.Provider::get)
-        .toList();
+    final List<OpenApiMetadataProvider> providers = ServiceUtils.loadAll(OpenApiMetadataProvider.class);
     this.builder = new OpenApiDocumentBuilder(providers);
   }
 

@@ -9,6 +9,7 @@ import cc.asylum.iridium.codegen.code.Exprs;
 import cc.asylum.iridium.codegen.code.Types;
 import cc.asylum.iridium.codegen.model.Elements;
 import cc.asylum.iridium.codegen.write.SourceWriter;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.web.openapi.OpenApiDefaults;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiMetadataProvider;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiOperationDoc;
@@ -179,7 +180,7 @@ final class OpenApiMetadataWriter {
       final Expr expression,
       final String member,
       final String value) {
-    if (value == null || value.isBlank()) {
+    if (StringUtils.blank(value)) {
       return expression;
     }
     return expression.invoke(member, Exprs.lit(value));
@@ -190,7 +191,7 @@ final class OpenApiMetadataWriter {
       final String member,
       final String value,
       final String defaultValue) {
-    if (value == null || value.isBlank() || defaultValue.equals(value)) {
+    if (StringUtils.blank(value) || defaultValue.equals(value)) {
       return expression;
     }
     return expression.invoke(member, Exprs.lit(value));

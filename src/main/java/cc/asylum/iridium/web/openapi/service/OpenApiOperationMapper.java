@@ -1,7 +1,7 @@
 package cc.asylum.iridium.web.openapi.service;
 
-import cc.asylum.iridium.core.util.Paths;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.PathUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.web.openapi.OpenApiDefaults;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiOperationDoc;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiParameterDoc;
@@ -60,20 +60,20 @@ final class OpenApiOperationMapper {
 
   Tag toTag(final OpenApiTagDoc doc) {
     final Tag tag = new Tag().name(doc.name());
-    if (!Strings.blank(doc.description())) {
+    if (!StringUtils.blank(doc.description())) {
       tag.description(doc.description());
     }
     return tag;
   }
 
   private void applyOperationDoc(final Operation operation, final OpenApiOperationDoc doc) {
-    if (!Strings.blank(doc.operationId())) {
+    if (!StringUtils.blank(doc.operationId())) {
       operation.operationId(doc.operationId());
     }
-    if (!Strings.blank(doc.summary())) {
+    if (!StringUtils.blank(doc.summary())) {
       operation.summary(doc.summary());
     }
-    if (!Strings.blank(doc.description())) {
+    if (!StringUtils.blank(doc.description())) {
       operation.description(doc.description());
     }
     if (!doc.tags().isEmpty()) {
@@ -93,9 +93,9 @@ final class OpenApiOperationMapper {
   private Map<ParameterKey, Parameter> extractPathParameters(final String path) {
     final Map<ParameterKey, Parameter> parameters = new LinkedHashMap<>();
 
-    for (final String segment : Paths.segments(path)) {
-      final String variable = Paths.variable(segment);
-      if (Strings.blank(variable)) {
+    for (final String segment : PathUtils.segments(path)) {
+      final String variable = PathUtils.variable(segment);
+      if (StringUtils.blank(variable)) {
         continue;
       }
 
@@ -129,10 +129,10 @@ final class OpenApiOperationMapper {
       final Parameter parameter,
       final OpenApiParameterDoc doc,
       final String in) {
-    if (!Strings.blank(doc.description())) {
+    if (!StringUtils.blank(doc.description())) {
       parameter.description(doc.description());
     }
-    if (!Strings.blank(doc.example())) {
+    if (!StringUtils.blank(doc.example())) {
       parameter.example(parseExampleValue(doc.example()));
     }
     if (doc.required() || OpenApiDefaults.PATH_PARAMETER_IN.equals(in)) {
@@ -153,7 +153,7 @@ final class OpenApiOperationMapper {
 
   private RequestBody buildRequestBody(final OpenApiRequestBodyDoc doc) {
     final RequestBody body = new RequestBody().required(doc.required());
-    if (!Strings.blank(doc.description())) {
+    if (!StringUtils.blank(doc.description())) {
       body.description(doc.description());
     }
 
@@ -166,7 +166,7 @@ final class OpenApiOperationMapper {
   private ApiResponse buildResponse(final OpenApiResponseDoc doc) {
     final ApiResponse response = new ApiResponse()
         .description(doc.description() == null ? "" : doc.description());
-    if (Strings.blank(doc.example())) {
+    if (StringUtils.blank(doc.example())) {
       return response;
     }
 
@@ -181,7 +181,7 @@ final class OpenApiOperationMapper {
       final String example,
       final String exampleName) {
     final MediaType mediaType = new MediaType();
-    if (Strings.blank(example)) {
+    if (StringUtils.blank(example)) {
       return mediaType;
     }
 
@@ -197,24 +197,24 @@ final class OpenApiOperationMapper {
 
   private static String defaultOperationId(final Route route) {
     final String method = route.method().toLowerCase(Locale.ROOT);
-    final String sanitized = Strings.trim(NON_ALPHANUMERIC.matcher(route.path()).replaceAll("_"), '_');
+    final String sanitized = StringUtils.trim(NON_ALPHANUMERIC.matcher(route.path()).replaceAll("_"), '_');
     return sanitized.isEmpty() ? method : method + "_" + sanitized;
   }
 
   private static String normalizeLocation(final String in) {
-    return Strings.blank(in) ? OpenApiDefaults.DEFAULT_PARAMETER_IN : in.toLowerCase(Locale.ROOT);
+    return StringUtils.blank(in) ? OpenApiDefaults.DEFAULT_PARAMETER_IN : in.toLowerCase(Locale.ROOT);
   }
 
   private static String resolveContentType(final String mediaType) {
-    return Strings.blank(mediaType) ? OpenApiDefaults.DEFAULT_MEDIA_TYPE : mediaType;
+    return StringUtils.firstNonBlank(mediaType, OpenApiDefaults.DEFAULT_MEDIA_TYPE);
   }
 
   private static String resolveExampleName(final String name) {
-    return Strings.blank(name) ? OpenApiDefaults.DEFAULT_EXAMPLE_NAME : name;
+    return StringUtils.firstNonBlank(name, OpenApiDefaults.DEFAULT_EXAMPLE_NAME);
   }
 
   private static Object parseExampleValue(final String example) {
-    if (Strings.blank(example)) {
+    if (StringUtils.blank(example)) {
       return example;
     }
 

@@ -3,7 +3,7 @@ package cc.asylum.iridium.web.openapi.processor;
 import cc.asylum.iridium.codegen.Processing;
 import cc.asylum.iridium.codegen.model.Diagnostics;
 import cc.asylum.iridium.codegen.model.Mirrors;
-import cc.asylum.iridium.core.util.Paths;
+import cc.asylum.iridium.core.util.PathUtils;
 import cc.asylum.iridium.web.controller.RestController;
 import cc.asylum.iridium.web.controller.mapping.HttpMapping;
 import cc.asylum.iridium.web.openapi.OpenApiDefaults;
@@ -67,7 +67,7 @@ final class OpenApiAnnotationReader {
       return Optional.empty();
     }
 
-    final String path = Paths.normalize(Paths.join(prefix, mapping.get().path()));
+    final String path = PathUtils.join(prefix, mapping.get().path());
     return readOperation(method, mapping.get().httpMethod(), path, processing);
   }
 

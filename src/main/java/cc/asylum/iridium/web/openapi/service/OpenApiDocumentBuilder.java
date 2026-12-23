@@ -1,7 +1,7 @@
 package cc.asylum.iridium.web.openapi.service;
 
-import cc.asylum.iridium.core.util.Paths;
-import cc.asylum.iridium.core.util.Strings;
+import cc.asylum.iridium.core.util.PathUtils;
+import cc.asylum.iridium.core.util.StringUtils;
 import cc.asylum.iridium.web.openapi.config.OpenApiConfig;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiMetadataProvider;
 import cc.asylum.iridium.web.openapi.metadata.OpenApiOperationDoc;
@@ -65,7 +65,7 @@ final class OpenApiDocumentBuilder {
 
   private void mergeTag(final OpenApiTagDoc tag) {
     final OpenApiTagDoc existing = tags.get(tag.name());
-    if (existing == null || Strings.blank(existing.description())) {
+    if (existing == null || StringUtils.blank(existing.description())) {
       tags.put(tag.name(), tag);
     }
   }
@@ -96,7 +96,7 @@ final class OpenApiDocumentBuilder {
   }
 
   private static PathItem.HttpMethod resolveHttpMethod(final String method) {
-    if (Strings.blank(method)) {
+    if (StringUtils.blank(method)) {
       return null;
     }
 
@@ -106,7 +106,7 @@ final class OpenApiDocumentBuilder {
   private record RouteKey(String method, String path) {
     RouteKey {
       method = method.toUpperCase(Locale.ROOT);
-      path = Paths.normalize(path);
+      path = PathUtils.normalize(path);
     }
   }
 }
