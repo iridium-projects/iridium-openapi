@@ -42,7 +42,7 @@ final class OpenApiMetadataWriter {
     final String className = OpenApiAnnotationAttributes.GENERATED_CLASS_NAME;
     final TypeElement[] origins = controllers.toArray(TypeElement[]::new);
 
-    SourceWriter.writeJava(processing.filer(), pkg, className, type -> {
+    SourceWriter.writeJava(processing.filer(), pkg, className, "iridium-openapi", type -> {
       type.implements_(OpenApiMetadataProvider.class);
       emitOperationsMethod(type, metadata.operations());
       emitTagsMethod(type, metadata.tags());

@@ -92,6 +92,8 @@ final class OpenApiProcessorTest {
         .findFirst()
         .orElseThrow();
     final String generatedCode = Files.readString(generatedSource, StandardCharsets.UTF_8);
+    assertTrue(generatedCode.contains("author = \"iridium-openapi\""));
+    assertTrue(generatedCode.contains("date = \""));
     assertFalse(generatedCode.contains(".mediaType(\"application/json\")"));
     assertFalse(generatedCode.contains(".exampleName(\"example\")"));
 
