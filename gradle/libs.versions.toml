@@ -6,4 +6,4 @@ swagger = "2.2.54"
 swagger-core = { module = "io.swagger.core.v3:swagger-core", version.ref = "swagger" }
 
 [plugins]
-iridium-extension = { id = "iridium.extension", version.ref = "iridium-gradle" }
+iridium-extension = { id = "io.iridium4j.extension", version.ref = "iridium-gradle" }
