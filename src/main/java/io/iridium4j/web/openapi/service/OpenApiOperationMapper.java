@@ -30,11 +30,21 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+/**
+ * Maps Iridium {@link Route} definitions and OpenAPI metadata models into Swagger {@link Operation} and {@link Tag} objects.
+ */
 final class OpenApiOperationMapper {
 
   private static final Pattern NON_ALPHANUMERIC = Pattern.compile("[^A-Za-z0-9]+");
   private static final String XML_MEDIA_TOKEN = "xml";
 
+  /**
+   * Builds an OpenAPI {@link Operation} for the given route, applying optional compile-time documentation.
+   *
+   * @param route the registered HTTP route
+   * @param doc   the optional compile-time operation documentation, or {@code null}
+   * @return the mapped OpenAPI {@link Operation}
+   */
   Operation toOperation(final Route route, final OpenApiOperationDoc doc) {
     final Operation operation = new Operation()
         .operationId(defaultOperationId(route))
@@ -58,6 +68,12 @@ final class OpenApiOperationMapper {
     return operation;
   }
 
+  /**
+   * Converts a compile-time tag documentation record into an OpenAPI {@link Tag}.
+   *
+   * @param doc the tag documentation
+   * @return the mapped OpenAPI {@link Tag}
+   */
   Tag toTag(final OpenApiTagDoc doc) {
     final Tag tag = new Tag().name(doc.name());
     if (!StringUtils.blank(doc.description())) {
@@ -226,6 +242,9 @@ final class OpenApiOperationMapper {
   }
 
   private record ParameterKey(String in, String name) {
+    /**
+     * Normalizes the parameter location to lowercase.
+     */
     ParameterKey {
       in = in.toLowerCase(Locale.ROOT);
     }

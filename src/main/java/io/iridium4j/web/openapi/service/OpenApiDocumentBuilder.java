@@ -21,6 +21,9 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/**
+ * Builds an {@link OpenAPI} specification model from registered routes and compile-time OpenAPI metadata providers.
+ */
 @Slf4j
 final class OpenApiDocumentBuilder {
 
@@ -31,12 +34,24 @@ final class OpenApiDocumentBuilder {
   private final Map<String, OpenApiTagDoc> tags = new LinkedHashMap<>();
   private final OpenApiOperationMapper mapper = new OpenApiOperationMapper();
 
+  /**
+   * Creates a builder populated with operation and tag metadata from the given providers.
+   *
+   * @param providers the OpenAPI metadata providers to register
+   */
   OpenApiDocumentBuilder(final List<OpenApiMetadataProvider> providers) {
     for (final OpenApiMetadataProvider provider : providers) {
       registerProvider(provider);
     }
   }
 
+  /**
+   * Builds an {@link OpenAPI} document for the configured metadata and registered application routes.
+   *
+   * @param config the OpenAPI document configuration
+   * @param router the application router providing registered routes
+   * @return the constructed {@link OpenAPI} document
+   */
   OpenAPI build(final OpenApiConfig config, final Router router) {
     final OpenAPI openApi = new OpenAPI().info(new Info()
         .title(config.title())
@@ -104,6 +119,9 @@ final class OpenApiDocumentBuilder {
   }
 
   private record RouteKey(String method, String path) {
+    /**
+     * Normalizes the HTTP method to uppercase and normalizes the route path.
+     */
     RouteKey {
       method = method.toUpperCase(Locale.ROOT);
       path = PathUtils.normalize(path);

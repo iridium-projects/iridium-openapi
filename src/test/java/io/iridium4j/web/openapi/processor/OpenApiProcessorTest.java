@@ -21,6 +21,7 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.ServiceLoader;
@@ -195,7 +196,59 @@ final class OpenApiProcessorTest {
     assertTrue(warnings.contains("multiple requestBody"), () -> "Missing multiple requestBody warning:\n" + warnings);
   }
 
+  @Test
+  void scopesGeneratedPackageWhenCodegenScopeOptionIsPresent() throws Exception {
+    final String source = """
+        package test.app;
+
+        import io.iridium4j.web.controller.RestController;
+        import io.iridium4j.web.controller.mapping.GET;
+        import io.iridium4j.web.openapi.annotation.OpenApi;
+        import io.iridium4j.web.openapi.annotation.OpenApiOperation;
+        import io.iridium4j.web.openapi.annotation.OpenApiTag;
+        import io.iridium4j.web.response.Response;
+
+        @OpenApiTag(name = "Scoped", description = "Test scoped tag")
+        @RestController("/scoped")
+        public final class ScopedController {
+
+          @OpenApi({@OpenApiOperation(operationId = "scopedPing", summary = "Scoped ping", tags = {"Scoped"})})
+          @GET("/ping")
+          public Response<String> ping() {
+            return Response.ok("pong");
+          }
+        }
+        """;
+
+    final CompileResult result = compile("test/app/ScopedController.java", source, List.of("-Airidium.codegen.scope=test"));
+    assertTrue(result.succeeded(), () -> "Compilation failed:\n" + result.messages());
+
+    final Path generatedSource = result.generatedDir().resolve("test/app/gen/test/openapi/OpenApiMetadataGenerated.java");
+    assertTrue(Files.exists(generatedSource), () -> "Expected scoped file at " + generatedSource);
+
+    try (URLClassLoader loader = new URLClassLoader(
+        new URL[] {result.outputDir().toUri().toURL()},
+        OpenApiMetadataProvider.class.getClassLoader())) {
+      final List<OpenApiMetadataProvider> providers = ServiceLoader.load(OpenApiMetadataProvider.class, loader)
+          .stream()
+          .map(ServiceLoader.Provider::get)
+          .toList();
+
+      assertEquals(1, providers.size());
+      assertEquals("test.app.gen.test.openapi.OpenApiMetadataGenerated", providers.getFirst().getClass().getName());
+      assertEquals("scopedPing", providers.getFirst().operations().getFirst().operationId());
+    }
+  }
+
   private CompileResult compile(final String relativePath, final String source) throws IOException {
+    return compile(relativePath, source, List.of());
+  }
+
+  private CompileResult compile(
+      final String relativePath,
+      final String source,
+      final List<String> extraOptions
+  ) throws IOException {
     final Path srcDir = tempDir.resolve("src");
     final Path outDir = tempDir.resolve("out");
     final Path genDir = tempDir.resolve("gen");
@@ -211,10 +264,11 @@ final class OpenApiProcessorTest {
 
     try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
       final Iterable<? extends JavaFileObject> units = fileManager.getJavaFileObjectsFromPaths(List.of(sourceFile));
-      final List<String> options = List.of(
+      final List<String> options = new ArrayList<>(List.of(
           "-d", outDir.toString(),
           "-s", genDir.toString(),
-          "-classpath", System.getProperty("java.class.path"));
+          "-classpath", System.getProperty("java.class.path")));
+      options.addAll(extraOptions);
 
       final JavaCompiler.CompilationTask task = compiler.getTask(null, fileManager, diagnostics, options, null, units);
       task.setProcessors(List.of(new OpenApiProcessor()));

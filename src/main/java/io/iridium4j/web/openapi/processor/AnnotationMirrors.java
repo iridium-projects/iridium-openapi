@@ -10,19 +10,43 @@ import java.lang.annotation.Annotation;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Helper utilities for extracting nested annotations, string arrays, and repeatable annotations from {@link AnnotationMirror} instances.
+ */
 final class AnnotationMirrors {
 
   private AnnotationMirrors() {
   }
 
+  /**
+   * Extracts nested {@link AnnotationMirror} entries from an annotation attribute value.
+   *
+   * @param raw the raw annotation member value
+   * @return the list of nested annotation mirrors, or an empty list if none are present
+   */
   static List<AnnotationMirror> nested(final Object raw) {
     return unwrapList(raw, AnnotationMirror.class);
   }
 
+  /**
+   * Extracts string entries from an annotation attribute value.
+   *
+   * @param raw the raw annotation member value
+   * @return the list of string values, or an empty list if none are present
+   */
   static List<String> strings(final Object raw) {
     return unwrapList(raw, String.class);
   }
 
+  /**
+   * Returns all mirrors of a repeatable annotation on the given element, unwrapping its container annotation when present.
+   *
+   * @param element    the annotated element to inspect
+   * @param annotation the repeatable annotation type
+   * @param container  the container annotation type holding repeated annotations
+   * @param processing the annotation processing context
+   * @return the list of matching annotation mirrors in declaration order
+   */
   static List<AnnotationMirror> repeated(
       final Element element,
       final Class<? extends Annotation> annotation,

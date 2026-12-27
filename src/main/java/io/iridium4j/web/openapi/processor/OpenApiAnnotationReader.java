@@ -26,11 +26,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
+/**
+ * Reads OpenAPI annotations from controller types and handler methods into compile-time metadata models.
+ */
 final class OpenApiAnnotationReader {
 
   private OpenApiAnnotationReader() {
   }
 
+  /**
+   * Reads OpenAPI operation and tag metadata from the given controller types.
+   *
+   * @param controllers the controller type elements to scan
+   * @param processing  the annotation processing context
+   * @return the aggregated {@link OpenApiMetadata}
+   */
   static OpenApiMetadata read(final Set<TypeElement> controllers, final Processing processing) {
     final List<OpenApiOperationDoc> operations = new ArrayList<>();
     final List<OpenApiTagDoc> tags = new ArrayList<>();

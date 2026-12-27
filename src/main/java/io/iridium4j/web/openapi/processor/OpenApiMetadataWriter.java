@@ -24,11 +24,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * Generates an {@link OpenApiMetadataProvider} implementation and service descriptor from collected OpenAPI metadata.
+ */
 final class OpenApiMetadataWriter {
 
   private OpenApiMetadataWriter() {
   }
 
+  /**
+   * Writes the generated {@link OpenApiMetadataProvider} source file and {@code META-INF/services} registration.
+   *
+   * @param processing  the annotation processing context
+   * @param controllers the originating controller type elements
+   * @param metadata    the collected OpenAPI metadata to emit
+   */
   static void write(
       final Processing processing,
       final Set<TypeElement> controllers,
@@ -36,7 +46,7 @@ final class OpenApiMetadataWriter {
     final List<TypeElement> roots = Elements.rootTypes(
         processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE);
     final String pkg = Elements.generatedPackage(
-        processing.elements(),
+        processing,
         roots.isEmpty() ? controllers : roots,
         OpenApiAnnotationAttributes.GENERATED_SUBPACKAGE);
     final String className = OpenApiAnnotationAttributes.GENERATED_CLASS_NAME;

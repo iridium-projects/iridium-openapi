@@ -1,5 +1,8 @@
 package io.iridium4j.web.openapi.processor;
 
+/**
+ * Constant attribute, method, and generated-type names used by the OpenAPI annotation processor.
+ */
 final class OpenApiAnnotationAttributes {
 
   static final String VALUE = "value";
