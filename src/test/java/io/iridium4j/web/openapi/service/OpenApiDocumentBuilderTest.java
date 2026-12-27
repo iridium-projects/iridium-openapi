@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class OpenApiDocumentBuilderTest {
 
-  private static final OpenApiConfig CONFIG = new OpenApiConfig("Tasks API", "27.0.0");
+  private static final OpenApiConfig CONFIG = OpenApiConfig.of("Tasks API", "27.0.0");
 
   @Test
   void buildsInfoDerivedOperationIdsAndDefaultResponse() {

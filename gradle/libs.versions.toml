@@ -1,6 +1,6 @@
 [versions]
 iridium-gradle = "27.0.0"
-swagger = "2.2.54"
+swagger = "2.2.56"
 
 [libraries]
 swagger-core = { module = "io.swagger.core.v3:swagger-core", version.ref = "swagger" }

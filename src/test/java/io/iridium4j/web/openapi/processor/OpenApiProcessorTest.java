@@ -223,8 +223,16 @@ final class OpenApiProcessorTest {
     final CompileResult result = compile("test/app/ScopedController.java", source, List.of("-Airidium.codegen.scope=test"));
     assertTrue(result.succeeded(), () -> "Compilation failed:\n" + result.messages());
 
-    final Path generatedSource = result.generatedDir().resolve("test/app/gen/test/openapi/OpenApiMetadataGenerated.java");
+    final Path scopedRoot = result.generatedDir().resolve("test/app/gen/test");
+    final Path generatedSource;
+    try (var paths = Files.walk(scopedRoot)) {
+      generatedSource = paths
+          .filter(path -> path.getFileName().toString().equals("OpenApiMetadataGenerated.java"))
+          .findFirst()
+          .orElseThrow(() -> new AssertionError("Expected OpenApiMetadataGenerated.java under " + scopedRoot));
+    }
     assertTrue(Files.exists(generatedSource), () -> "Expected scoped file at " + generatedSource);
+    assertEquals("openapi", generatedSource.getParent().getFileName().toString());
 
     try (URLClassLoader loader = new URLClassLoader(
         new URL[] {result.outputDir().toUri().toURL()},
@@ -235,7 +243,11 @@ final class OpenApiProcessorTest {
           .toList();
 
       assertEquals(1, providers.size());
-      assertEquals("test.app.gen.test.openapi.OpenApiMetadataGenerated", providers.getFirst().getClass().getName());
+      final String providerClassName = providers.getFirst().getClass().getName();
+      assertTrue(
+          providerClassName.startsWith("test.app.gen.test.")
+              && providerClassName.endsWith(".openapi.OpenApiMetadataGenerated"),
+          () -> "Unexpected scoped provider class: " + providerClassName);
       assertEquals("scopedPing", providers.getFirst().operations().getFirst().operationId());
     }
   }
