@@ -2,14 +2,14 @@ package io.iridium4j.web.openapi.processor;
 
 import io.iridium4j.codegen.Processing;
 import io.iridium4j.codegen.model.Diagnostics;
-import io.iridium4j.codegen.model.Mirrors;
+import io.iridium4j.codegen.model.MergedAnnotation;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.core.util.PathUtils;
 import io.iridium4j.web.controller.RestController;
 import io.iridium4j.web.controller.mapping.HttpMapping;
 import io.iridium4j.web.openapi.OpenApiDefaults;
 import io.iridium4j.web.openapi.annotation.OpenApi;
 import io.iridium4j.web.openapi.annotation.OpenApiTag;
-import io.iridium4j.web.openapi.annotation.OpenApiTags;
 import io.iridium4j.web.openapi.metadata.OpenApiOperationDoc;
 import io.iridium4j.web.openapi.metadata.OpenApiParameterDoc;
 import io.iridium4j.web.openapi.metadata.OpenApiRequestBodyDoc;
@@ -18,7 +18,6 @@ import io.iridium4j.web.openapi.metadata.OpenApiTagDoc;
 import io.iridium4j.web.processor.route.MethodMapping;
 import io.iridium4j.web.processor.route.RouteWriter;
 
-import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 import java.util.ArrayList;
@@ -27,7 +26,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Reads OpenAPI annotations from controller types and handler methods into compile-time metadata models.
+ * Reads OpenAPI annotations (including composed stereotypes and
+ * {@code @Repeatable} tags) from controller types and handler methods into
+ * compile-time metadata models using {@link MergedAnnotations}.
  */
 final class OpenApiAnnotationReader {
 
@@ -46,8 +47,9 @@ final class OpenApiAnnotationReader {
     final List<OpenApiTagDoc> tags = new ArrayList<>();
 
     for (final TypeElement controller : controllers) {
-      tags.addAll(readTags(controller, processing));
-      operations.addAll(readControllerOperations(controller, processing));
+      final MergedAnnotations controllerAnns = MergedAnnotations.from(processing, controller);
+      tags.addAll(readTags(controller, controllerAnns, processing));
+      operations.addAll(readControllerOperations(controller, controllerAnns, processing));
     }
 
     return new OpenApiMetadata(operations, tags);
@@ -55,10 +57,12 @@ final class OpenApiAnnotationReader {
 
   private static List<OpenApiOperationDoc> readControllerOperations(
       final TypeElement controller,
+      final MergedAnnotations controllerAnns,
       final Processing processing) {
     final List<OpenApiOperationDoc> operations = new ArrayList<>();
-    final String prefix = Mirrors.string(
-        controller, RestController.class, OpenApiAnnotationAttributes.VALUE, "");
+    final String prefix = controllerAnns.get(RestController.class)
+        .map(ann -> ann.string(OpenApiAnnotationAttributes.VALUE, ""))
+        .orElse("");
 
     for (final ExecutableElement method : RouteWriter.handlerMethods(controller)) {
       readMethodOperation(method, prefix, processing).ifPresent(operations::add);
@@ -71,20 +75,22 @@ final class OpenApiAnnotationReader {
       final ExecutableElement method,
       final String prefix,
       final Processing processing) {
-    final Optional<MethodMapping> mapping = mappingOf(method);
+    final MergedAnnotations methodAnns = MergedAnnotations.from(processing, method);
+    final Optional<MethodMapping> mapping = mappingOf(methodAnns);
     if (mapping.isEmpty()) {
-      warnIfOpenApiOnUnmapped(method, processing);
+      warnIfOpenApiOnUnmapped(method, methodAnns, processing);
       return Optional.empty();
     }
 
     final String path = PathUtils.join(prefix, mapping.get().path());
-    return readOperation(method, mapping.get().httpMethod(), path, processing);
+    return readOperation(method, methodAnns, mapping.get().httpMethod(), path, processing);
   }
 
   private static void warnIfOpenApiOnUnmapped(
       final ExecutableElement method,
+      final MergedAnnotations methodAnns,
       final Processing processing) {
-    if (Mirrors.of(method, OpenApi.class) != null) {
+    if (methodAnns.isPresent(OpenApi.class)) {
       Diagnostics.warning(
           processing.messager(),
           method,
@@ -94,22 +100,25 @@ final class OpenApiAnnotationReader {
 
   private static Optional<OpenApiOperationDoc> readOperation(
       final ExecutableElement method,
+      final MergedAnnotations methodAnns,
       final String httpMethod,
       final String path,
       final Processing processing) {
-    final AnnotationMirror openApi = Mirrors.of(method, OpenApi.class);
-    if (openApi == null) {
+    final List<MergedAnnotation> openApis = methodAnns.all(OpenApi.class);
+    if (openApis.isEmpty()) {
       return Optional.empty();
     }
 
-    final List<AnnotationMirror> entries = AnnotationMirrors.nested(
-        Mirrors.member(processing.elements(), openApi, OpenApiAnnotationAttributes.VALUE));
+    final List<MergedAnnotation> entries = new ArrayList<>();
+    for (final MergedAnnotation openApi : openApis) {
+      entries.addAll(openApi.nestedList(OpenApiAnnotationAttributes.VALUE));
+    }
     if (entries.isEmpty()) {
       return Optional.empty();
     }
 
     final OpenApiOperationDoc doc = new OpenApiOperationDoc(httpMethod, path);
-    for (final AnnotationMirror entry : entries) {
+    for (final MergedAnnotation entry : entries) {
       applyOperation(doc, method, entry, processing);
     }
     return Optional.of(doc);
@@ -118,20 +127,17 @@ final class OpenApiAnnotationReader {
   private static void applyOperation(
       final OpenApiOperationDoc doc,
       final ExecutableElement method,
-      final AnnotationMirror operation,
+      final MergedAnnotation operation,
       final Processing processing) {
     applyOperationScalars(doc, operation);
 
-    for (final String tag : AnnotationMirrors.strings(
-        Mirrors.member(processing.elements(), operation, OpenApiAnnotationAttributes.TAGS))) {
+    for (final String tag : operation.strings(OpenApiAnnotationAttributes.TAGS)) {
       doc.tag(tag);
     }
-    for (final AnnotationMirror parameter : AnnotationMirrors.nested(
-        Mirrors.member(processing.elements(), operation, OpenApiAnnotationAttributes.PARAMETERS))) {
+    for (final MergedAnnotation parameter : operation.nestedList(OpenApiAnnotationAttributes.PARAMETERS)) {
       doc.parameter(readParameter(parameter));
     }
-    for (final AnnotationMirror response : AnnotationMirrors.nested(
-        Mirrors.member(processing.elements(), operation, OpenApiAnnotationAttributes.RESPONSES))) {
+    for (final MergedAnnotation response : operation.nestedList(OpenApiAnnotationAttributes.RESPONSES)) {
       doc.response(readResponse(response));
     }
 
@@ -140,59 +146,55 @@ final class OpenApiAnnotationReader {
 
   private static void applyOperationScalars(
       final OpenApiOperationDoc doc,
-      final AnnotationMirror operation) {
-    final String operationId = Mirrors.string(operation, OpenApiAnnotationAttributes.OPERATION_ID, "");
+      final MergedAnnotation operation) {
+    final String operationId = operation.string(OpenApiAnnotationAttributes.OPERATION_ID, "");
     if (!operationId.isBlank()) {
       doc.operationId(operationId);
     }
 
-    final String summary = Mirrors.string(operation, OpenApiAnnotationAttributes.SUMMARY, "");
+    final String summary = operation.string(OpenApiAnnotationAttributes.SUMMARY, "");
     if (!summary.isBlank()) {
       doc.summary(summary);
     }
 
-    final String description = Mirrors.string(operation, OpenApiAnnotationAttributes.DESCRIPTION, "");
+    final String description = operation.string(OpenApiAnnotationAttributes.DESCRIPTION, "");
     if (!description.isBlank()) {
       doc.description(description);
     }
 
-    if (Mirrors.bool(operation, OpenApiAnnotationAttributes.DEPRECATED, false)) {
+    if (operation.bool(OpenApiAnnotationAttributes.DEPRECATED, false)) {
       doc.deprecated(true);
     }
 
-    if (Mirrors.bool(operation, OpenApiAnnotationAttributes.HIDDEN, false)) {
+    if (operation.bool(OpenApiAnnotationAttributes.HIDDEN, false)) {
       doc.hidden(true);
     }
   }
 
-  private static OpenApiParameterDoc readParameter(final AnnotationMirror parameter) {
+  private static OpenApiParameterDoc readParameter(final MergedAnnotation parameter) {
     return new OpenApiParameterDoc(
-            Mirrors.string(parameter, OpenApiAnnotationAttributes.NAME, ""),
-            Mirrors.string(
-                parameter, OpenApiAnnotationAttributes.IN, OpenApiDefaults.DEFAULT_PARAMETER_IN))
-        .description(Mirrors.string(parameter, OpenApiAnnotationAttributes.DESCRIPTION, ""))
-        .required(Mirrors.bool(parameter, OpenApiAnnotationAttributes.REQUIRED, false))
-        .example(Mirrors.string(parameter, OpenApiAnnotationAttributes.EXAMPLE, ""))
-        .deprecated(Mirrors.bool(parameter, OpenApiAnnotationAttributes.DEPRECATED, false));
+            parameter.string(OpenApiAnnotationAttributes.NAME, ""),
+            parameter.string(OpenApiAnnotationAttributes.IN, OpenApiDefaults.DEFAULT_PARAMETER_IN))
+        .description(parameter.string(OpenApiAnnotationAttributes.DESCRIPTION, ""))
+        .required(parameter.bool(OpenApiAnnotationAttributes.REQUIRED, false))
+        .example(parameter.string(OpenApiAnnotationAttributes.EXAMPLE, ""))
+        .deprecated(parameter.bool(OpenApiAnnotationAttributes.DEPRECATED, false));
   }
 
-  private static OpenApiResponseDoc readResponse(final AnnotationMirror response) {
-    return new OpenApiResponseDoc(Mirrors.string(
-            response, OpenApiAnnotationAttributes.CODE, OpenApiDefaults.DEFAULT_RESPONSE_CODE))
-        .description(Mirrors.string(response, OpenApiAnnotationAttributes.DESCRIPTION, ""))
-        .mediaType(Mirrors.string(
-            response, OpenApiAnnotationAttributes.MEDIA_TYPE, OpenApiDefaults.DEFAULT_MEDIA_TYPE))
-        .example(Mirrors.string(response, OpenApiAnnotationAttributes.EXAMPLE, ""))
-        .exampleName(Mirrors.string(
-            response, OpenApiAnnotationAttributes.EXAMPLE_NAME, OpenApiDefaults.DEFAULT_EXAMPLE_NAME));
+  private static OpenApiResponseDoc readResponse(final MergedAnnotation response) {
+    return new OpenApiResponseDoc(
+            response.string(OpenApiAnnotationAttributes.CODE, OpenApiDefaults.DEFAULT_RESPONSE_CODE))
+        .description(response.string(OpenApiAnnotationAttributes.DESCRIPTION, ""))
+        .mediaType(response.string(OpenApiAnnotationAttributes.MEDIA_TYPE, OpenApiDefaults.DEFAULT_MEDIA_TYPE))
+        .example(response.string(OpenApiAnnotationAttributes.EXAMPLE, ""))
+        .exampleName(response.string(OpenApiAnnotationAttributes.EXAMPLE_NAME, OpenApiDefaults.DEFAULT_EXAMPLE_NAME));
   }
 
   private static Optional<OpenApiRequestBodyDoc> readRequestBody(
       final ExecutableElement method,
-      final AnnotationMirror operation,
+      final MergedAnnotation operation,
       final Processing processing) {
-    final List<AnnotationMirror> requestBodies = AnnotationMirrors.nested(
-        Mirrors.member(processing.elements(), operation, OpenApiAnnotationAttributes.REQUEST_BODY));
+    final List<MergedAnnotation> requestBodies = operation.nestedList(OpenApiAnnotationAttributes.REQUEST_BODY);
     if (requestBodies.isEmpty()) {
       return Optional.empty();
     }
@@ -204,25 +206,23 @@ final class OpenApiAnnotationReader {
           "@OpenApiOperation declares multiple requestBody entries; only the first is used");
     }
 
-    final AnnotationMirror requestBody = requestBodies.getFirst();
+    final MergedAnnotation requestBody = requestBodies.getFirst();
     return Optional.of(new OpenApiRequestBodyDoc()
-        .description(Mirrors.string(requestBody, OpenApiAnnotationAttributes.DESCRIPTION, ""))
-        .required(Mirrors.bool(requestBody, OpenApiAnnotationAttributes.REQUIRED, true))
-        .mediaType(Mirrors.string(
-            requestBody, OpenApiAnnotationAttributes.MEDIA_TYPE, OpenApiDefaults.DEFAULT_MEDIA_TYPE))
-        .example(Mirrors.string(requestBody, OpenApiAnnotationAttributes.EXAMPLE, ""))
-        .exampleName(Mirrors.string(
-            requestBody, OpenApiAnnotationAttributes.EXAMPLE_NAME, OpenApiDefaults.DEFAULT_EXAMPLE_NAME)));
+        .description(requestBody.string(OpenApiAnnotationAttributes.DESCRIPTION, ""))
+        .required(requestBody.bool(OpenApiAnnotationAttributes.REQUIRED, true))
+        .mediaType(requestBody.string(OpenApiAnnotationAttributes.MEDIA_TYPE, OpenApiDefaults.DEFAULT_MEDIA_TYPE))
+        .example(requestBody.string(OpenApiAnnotationAttributes.EXAMPLE, ""))
+        .exampleName(requestBody.string(OpenApiAnnotationAttributes.EXAMPLE_NAME, OpenApiDefaults.DEFAULT_EXAMPLE_NAME)));
   }
 
   private static List<OpenApiTagDoc> readTags(
       final TypeElement controller,
+      final MergedAnnotations controllerAnns,
       final Processing processing) {
     final List<OpenApiTagDoc> tags = new ArrayList<>();
 
-    for (final AnnotationMirror tag : AnnotationMirrors.repeated(
-        controller, OpenApiTag.class, OpenApiTags.class, processing)) {
-      final String name = Mirrors.string(tag, OpenApiAnnotationAttributes.NAME, "");
+    for (final MergedAnnotation tag : controllerAnns.all(OpenApiTag.class)) {
+      final String name = tag.string(OpenApiAnnotationAttributes.NAME, "");
       if (name.isBlank()) {
         Diagnostics.warning(
             processing.messager(),
@@ -231,21 +231,24 @@ final class OpenApiAnnotationReader {
         continue;
       }
       tags.add(new OpenApiTagDoc(name)
-          .description(Mirrors.string(tag, OpenApiAnnotationAttributes.DESCRIPTION, "")));
+          .description(tag.string(OpenApiAnnotationAttributes.DESCRIPTION, "")));
     }
 
     return tags;
   }
 
-  private static Optional<MethodMapping> mappingOf(final ExecutableElement method) {
-    final HttpMapping mapping = Mirrors.meta(method, HttpMapping.class);
-    if (mapping == null) {
+  private static Optional<MethodMapping> mappingOf(final MergedAnnotations methodAnns) {
+    final Optional<MergedAnnotation> httpMapping = methodAnns.get(HttpMapping.class);
+    if (httpMapping.isEmpty()) {
       return Optional.empty();
     }
 
-    final AnnotationMirror mirror = Mirrors.withMeta(method, HttpMapping.class);
-    return Optional.of(new MethodMapping(
-        mapping.method(),
-        Mirrors.string(mirror, OpenApiAnnotationAttributes.VALUE, "")));
+    final String httpMethod = httpMapping.get().string("method", "");
+    if (httpMethod.isEmpty()) {
+      return Optional.empty();
+    }
+    final MergedAnnotation source = httpMapping.get().metaSource();
+    final String path = source != null ? source.string(OpenApiAnnotationAttributes.VALUE, "") : "";
+    return Optional.of(new MethodMapping(httpMethod, path));
   }
 }

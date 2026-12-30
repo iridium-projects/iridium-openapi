@@ -1,5 +1,10 @@
 package io.iridium4j.web.openapi.processor;
 
+import io.iridium4j.codegen.Processing;
+import io.iridium4j.codegen.Processor;
+import io.iridium4j.codegen.test.CompilationResult;
+import io.iridium4j.codegen.test.CompilationTester;
+import io.iridium4j.codegen.test.SourceFile;
 import io.iridium4j.web.openapi.metadata.OpenApiMetadataProvider;
 import io.iridium4j.web.openapi.metadata.OpenApiOperationDoc;
 import io.iridium4j.web.openapi.metadata.OpenApiParameterDoc;
@@ -7,24 +12,14 @@ import io.iridium4j.web.openapi.metadata.OpenApiRequestBodyDoc;
 import io.iridium4j.web.openapi.metadata.OpenApiResponseDoc;
 import io.iridium4j.web.openapi.metadata.OpenApiTagDoc;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import javax.tools.Diagnostic;
-import javax.tools.DiagnosticCollector;
-import javax.tools.JavaCompiler;
-import javax.tools.JavaFileObject;
-import javax.tools.StandardJavaFileManager;
-import javax.tools.ToolProvider;
 import java.io.IOException;
-import java.net.URL;
-import java.net.URLClassLoader;
-import java.nio.charset.StandardCharsets;
+import java.io.UncheckedIOException;
+import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.ServiceLoader;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,12 +28,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 final class OpenApiProcessorTest {
 
-  @TempDir
-  Path tempDir;
-
   @Test
-  void generatesMetadataProviderFromAnnotatedController() throws Exception {
-    final String source = """
+  void generatesMetadataProviderFromAnnotatedController() {
+    final SourceFile controller = SourceFile.of("test.app.ItemController", """
         package test.app;
 
         import io.iridium4j.web.controller.RestController;
@@ -83,29 +75,18 @@ final class OpenApiProcessorTest {
             return Response.ok(group);
           }
         }
-        """;
+        """);
 
-    final CompileResult result = compile("test/app/ItemController.java", source);
-    assertTrue(result.succeeded(), () -> "Compilation failed:\n" + result.messages());
+    try (CompilationResult result = CompilationTester.compile(new OpenApiProcessor(), controller)) {
+      result.assertSucceeded();
 
-    final Path generatedSource = Files.walk(result.generatedDir())
-        .filter(path -> path.getFileName().toString().equals("OpenApiMetadataGenerated.java"))
-        .findFirst()
-        .orElseThrow();
-    final String generatedCode = Files.readString(generatedSource, StandardCharsets.UTF_8);
-    assertTrue(generatedCode.contains("author = \"iridium-openapi\""));
-    assertTrue(generatedCode.contains("date = \""));
-    assertFalse(generatedCode.contains(".mediaType(\"application/json\")"));
-    assertFalse(generatedCode.contains(".exampleName(\"example\")"));
+      final String generatedCode = result.readGeneratedSourceByName("OpenApiMetadataGenerated");
+      assertTrue(generatedCode.contains("author = \"iridium-openapi\""), generatedCode);
+      assertFalse(generatedCode.contains("date = \""), generatedCode);
+      assertFalse(generatedCode.contains(".mediaType(\"application/json\")"), generatedCode);
+      assertFalse(generatedCode.contains(".exampleName(\"example\")"), generatedCode);
 
-    try (URLClassLoader loader = new URLClassLoader(
-        new URL[] {result.outputDir().toUri().toURL()},
-        OpenApiMetadataProvider.class.getClassLoader())) {
-      final List<OpenApiMetadataProvider> providers = ServiceLoader.load(OpenApiMetadataProvider.class, loader)
-          .stream()
-          .map(ServiceLoader.Provider::get)
-          .toList();
-
+      final List<OpenApiMetadataProvider> providers = result.loadServices(OpenApiMetadataProvider.class);
       assertEquals(1, providers.size());
       final OpenApiMetadataProvider provider = providers.getFirst();
 
@@ -153,8 +134,8 @@ final class OpenApiProcessorTest {
   }
 
   @Test
-  void emitsWarningsForBlankTagMultipleRequestBodiesAndUnmappedMethod() throws Exception {
-    final String source = """
+  void emitsWarningsForBlankTagMultipleRequestBodiesAndUnmappedMethod() {
+    final SourceFile controller = SourceFile.of("test.warn.WarningController", """
         package test.warn;
 
         import io.iridium4j.web.controller.RestController;
@@ -185,20 +166,19 @@ final class OpenApiProcessorTest {
             return Response.ok("ok");
           }
         }
-        """;
+        """);
 
-    final CompileResult result = compile("test/warn/WarningController.java", source);
-    assertTrue(result.succeeded(), () -> "Compilation failed:\n" + result.messages());
-
-    final String warnings = result.warningMessages();
-    assertTrue(warnings.contains("non-blank name"), () -> "Missing blank tag warning:\n" + warnings);
-    assertTrue(warnings.contains("without an HTTP mapping"), () -> "Missing unmapped warning:\n" + warnings);
-    assertTrue(warnings.contains("multiple requestBody"), () -> "Missing multiple requestBody warning:\n" + warnings);
+    try (CompilationResult result = CompilationTester.compile(new OpenApiProcessor(), controller)) {
+      result.assertSucceeded();
+      result.assertWarningContaining("non-blank name");
+      result.assertWarningContaining("without an HTTP mapping");
+      result.assertWarningContaining("multiple requestBody");
+    }
   }
 
   @Test
-  void scopesGeneratedPackageWhenCodegenScopeOptionIsPresent() throws Exception {
-    final String source = """
+  void scopesGeneratedPackageWhenCodegenScopeOptionIsPresent() throws IOException {
+    final SourceFile controller = SourceFile.of("test.app.ScopedController", """
         package test.app;
 
         import io.iridium4j.web.controller.RestController;
@@ -218,30 +198,20 @@ final class OpenApiProcessorTest {
             return Response.ok("pong");
           }
         }
-        """;
+        """);
 
-    final CompileResult result = compile("test/app/ScopedController.java", source, List.of("-Airidium.codegen.scope=test"));
-    assertTrue(result.succeeded(), () -> "Compilation failed:\n" + result.messages());
+    try (CompilationResult result = CompilationTester.compile(
+        List.of(new OpenApiProcessor()),
+        List.of("-Airidium.codegen.scope=test"),
+        List.of(controller))) {
+      result.assertSucceeded();
 
-    final Path scopedRoot = result.generatedDir().resolve("test/app/gen/test");
-    final Path generatedSource;
-    try (var paths = Files.walk(scopedRoot)) {
-      generatedSource = paths
-          .filter(path -> path.getFileName().toString().equals("OpenApiMetadataGenerated.java"))
-          .findFirst()
-          .orElseThrow(() -> new AssertionError("Expected OpenApiMetadataGenerated.java under " + scopedRoot));
-    }
-    assertTrue(Files.exists(generatedSource), () -> "Expected scoped file at " + generatedSource);
-    assertEquals("openapi", generatedSource.getParent().getFileName().toString());
+      final Path generatedSource = result.findGeneratedSource("OpenApiMetadataGenerated").orElseThrow();
+      assertTrue(Files.exists(generatedSource), () -> "Expected scoped file at " + generatedSource);
+      assertEquals("openapi", generatedSource.getParent().getFileName().toString());
+      assertTrue(generatedSource.toString().replace('\\', '/').contains("test/app/gen/test/"), generatedSource.toString());
 
-    try (URLClassLoader loader = new URLClassLoader(
-        new URL[] {result.outputDir().toUri().toURL()},
-        OpenApiMetadataProvider.class.getClassLoader())) {
-      final List<OpenApiMetadataProvider> providers = ServiceLoader.load(OpenApiMetadataProvider.class, loader)
-          .stream()
-          .map(ServiceLoader.Provider::get)
-          .toList();
-
+      final List<OpenApiMetadataProvider> providers = result.loadServices(OpenApiMetadataProvider.class);
       assertEquals(1, providers.size());
       final String providerClassName = providers.getFirst().getClass().getName();
       assertTrue(
@@ -252,59 +222,95 @@ final class OpenApiProcessorTest {
     }
   }
 
-  private CompileResult compile(final String relativePath, final String source) throws IOException {
-    return compile(relativePath, source, List.of());
-  }
+  @Test
+  void aggregatesMultiRoundAndComposedControllersIntoSingleMetadataProvider() {
+    final Processor roundTwoEmitter = new Processor() {
+      private boolean emitted;
 
-  private CompileResult compile(
-      final String relativePath,
-      final String source,
-      final List<String> extraOptions
-  ) throws IOException {
-    final Path srcDir = tempDir.resolve("src");
-    final Path outDir = tempDir.resolve("out");
-    final Path genDir = tempDir.resolve("gen");
-    Files.createDirectories(outDir);
-    Files.createDirectories(genDir);
+      @Override
+      public Set<String> getSupportedAnnotationTypes() {
+        return Set.of("*");
+      }
 
-    final Path sourceFile = srcDir.resolve(relativePath);
-    Files.createDirectories(sourceFile.getParent());
-    Files.writeString(sourceFile, source, StandardCharsets.UTF_8);
+      @Override
+      protected void process(final Processing processing) {
+        if (this.emitted) {
+          return;
+        }
+        this.emitted = true;
+        try (Writer writer = processing.filer().createSourceFile("test.multi.RoundTwoController").openWriter()) {
+          writer.write("""
+              package test.multi;
 
-    final JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-    final DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+              import io.iridium4j.web.controller.RestController;
+              import io.iridium4j.web.controller.mapping.GET;
+              import io.iridium4j.web.openapi.annotation.OpenApi;
+              import io.iridium4j.web.openapi.annotation.OpenApiOperation;
+              import io.iridium4j.web.response.Response;
 
-    try (StandardJavaFileManager fileManager = compiler.getStandardFileManager(diagnostics, Locale.ROOT, StandardCharsets.UTF_8)) {
-      final Iterable<? extends JavaFileObject> units = fileManager.getJavaFileObjectsFromPaths(List.of(sourceFile));
-      final List<String> options = new ArrayList<>(List.of(
-          "-d", outDir.toString(),
-          "-s", genDir.toString(),
-          "-classpath", System.getProperty("java.class.path")));
-      options.addAll(extraOptions);
+              @RestController("/round2")
+              public final class RoundTwoController {
+                @OpenApi({@OpenApiOperation(operationId = "roundTwoPing")})
+                @GET("/ping")
+                public Response<String> ping() {
+                  return Response.ok("ok");
+                }
+              }
+              """);
+        } catch (final IOException failure) {
+          throw new UncheckedIOException(failure);
+        }
+      }
+    };
 
-      final JavaCompiler.CompilationTask task = compiler.getTask(null, fileManager, diagnostics, options, null, units);
-      task.setProcessors(List.of(new OpenApiProcessor()));
-      return new CompileResult(task.call(), outDir, genDir, diagnostics.getDiagnostics());
-    }
-  }
+    try (CompilationResult result = CompilationTester.compile(
+        List.of(roundTwoEmitter, new OpenApiProcessor()),
+        SourceFile.of("test.multi.DocumentedApi", """
+            package test.multi;
 
-  private record CompileResult(
-      boolean succeeded,
-      Path outputDir,
-      Path generatedDir,
-      List<Diagnostic<? extends JavaFileObject>> diagnostics) {
+            import io.iridium4j.codegen.AliasFor;
+            import io.iridium4j.web.controller.RestController;
+            import io.iridium4j.web.openapi.annotation.OpenApiTag;
+            import java.lang.annotation.ElementType;
+            import java.lang.annotation.Retention;
+            import java.lang.annotation.RetentionPolicy;
+            import java.lang.annotation.Target;
 
-    String messages() {
-      return diagnostics.stream()
-          .map(d -> d.getKind() + ": " + d.getMessage(Locale.ROOT))
-          .reduce("", (a, b) -> a + b + "\n");
-    }
+            @RestController
+            @OpenApiTag(name = "Composed", description = "Composed tag")
+            @Target(ElementType.TYPE)
+            @Retention(RetentionPolicy.CLASS)
+            public @interface DocumentedApi {
+              @AliasFor(annotation = RestController.class, attribute = "value")
+              String prefix() default "";
+            }
+            """),
+        SourceFile.of("test.multi.RoundOneController", """
+            package test.multi;
 
-    String warningMessages() {
-      return diagnostics.stream()
-          .filter(d -> d.getKind() == Diagnostic.Kind.WARNING)
-          .map(d -> d.getMessage(Locale.ROOT))
-          .reduce("", (a, b) -> a + b + "\n");
+            import io.iridium4j.web.controller.mapping.GET;
+            import io.iridium4j.web.openapi.annotation.OpenApi;
+            import io.iridium4j.web.openapi.annotation.OpenApiOperation;
+            import io.iridium4j.web.response.Response;
+
+            @DocumentedApi(prefix = "/round1")
+            public final class RoundOneController {
+              @OpenApi({@OpenApiOperation(operationId = "roundOnePing", tags = {"Composed"})})
+              @GET("/ping")
+              public Response<String> ping() {
+                return Response.ok("ok");
+              }
+            }
+            """))) {
+      result.assertSucceeded();
+      final List<OpenApiMetadataProvider> providers = result.loadServices(OpenApiMetadataProvider.class);
+      assertEquals(1, providers.size());
+      final OpenApiMetadataProvider provider = providers.getFirst();
+      assertEquals(1, provider.tags().size());
+      assertEquals("Composed", provider.tags().getFirst().name());
+      assertEquals(
+          List.of("roundOnePing", "roundTwoPing"),
+          provider.operations().stream().map(OpenApiOperationDoc::operationId).toList());
     }
   }
 }

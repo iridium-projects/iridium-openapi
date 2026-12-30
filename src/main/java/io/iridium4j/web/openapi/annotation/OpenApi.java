@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
  * annotation. Each entry describes an operation; parameters, responses and the
  * request body are grouped by the operation they belong to.
  */
-@Target(ElementType.METHOD)
+@Target({ ElementType.METHOD, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface OpenApi {
 

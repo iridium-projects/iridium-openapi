@@ -8,7 +8,7 @@ import java.lang.annotation.Target;
 /**
  * Container for repeated {@link OpenApiTag} annotations.
  */
-@Target(ElementType.TYPE)
+@Target({ ElementType.TYPE, ElementType.ANNOTATION_TYPE })
 @Retention(RetentionPolicy.CLASS)
 public @interface OpenApiTags {
 

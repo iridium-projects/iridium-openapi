@@ -1,7 +1,9 @@
 package io.iridium4j.web.openapi.controller;
 
-import io.iridium4j.core.component.Component;
+import io.iridium4j.core.condition.RequiresProperty;
 import io.iridium4j.core.util.PathUtils;
+import io.iridium4j.web.controller.RestController;
+import io.iridium4j.web.controller.mapping.GET;
 import io.iridium4j.web.openapi.OpenApiDefaults;
 import io.iridium4j.web.openapi.config.OpenApiConfig;
 import io.iridium4j.web.openapi.service.OpenApiService;
@@ -14,7 +16,8 @@ import io.swagger.v3.core.util.Json;
 /**
  * Exposes the Swagger UI and OpenAPI JSON document endpoints.
  */
-@Component
+@RestController("${" + OpenApiDefaults.CONFIG_PREFIX + ".path:" + OpenApiDefaults.DOCS_PATH + "}")
+@RequiresProperty(name = OpenApiDefaults.CONFIG_PREFIX + ".enabled", havingValue = "true", matchIfMissing = true)
 public final class OpenApiController {
 
   private static final String CONTENT_TYPE_HEADER = "Content-Type";
@@ -48,6 +51,7 @@ public final class OpenApiController {
    *
    * @return the HTML view or rewritten HTML response
    */
+  @GET
   public Response<?> ui() {
     final String basePath = this.config.resolvedPath();
     if (OpenApiDefaults.DOCS_PATH.equals(basePath)) {
@@ -67,6 +71,7 @@ public final class OpenApiController {
    *
    * @return the JSON response
    */
+  @GET(OpenApiDefaults.SPEC_SUBPATH)
   public Response<String> spec() {
     return Response.ok()
       .header(CONTENT_TYPE_HEADER, ResponseType.JSON.header())

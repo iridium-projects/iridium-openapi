@@ -1,107 +1,88 @@
 package io.iridium4j.web.openapi.processor;
 
+import io.iridium4j.codegen.AggregatingProcessor;
 import io.iridium4j.codegen.Processing;
-import io.iridium4j.codegen.Processor;
 import io.iridium4j.codegen.ServiceProvider;
-import io.iridium4j.codegen.model.Diagnostics;
 import io.iridium4j.codegen.model.Elements;
+import io.iridium4j.codegen.model.MergedAnnotations;
 import io.iridium4j.codegen.model.Mirrors;
 import io.iridium4j.web.controller.RestController;
-import io.iridium4j.web.openapi.annotation.OpenApi;
-import io.iridium4j.web.openapi.annotation.OpenApiTag;
-import io.iridium4j.web.openapi.annotation.OpenApiTags;
 import io.iridium4j.web.openapi.metadata.OpenApiMetadataProvider;
-import io.iridium4j.web.processor.route.RouteWriter;
 
+import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.ElementKind;
-import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
- * Generates {@link OpenApiMetadataProvider} implementations from the
- * {@code @OpenApi} annotations of controller methods.
+ * Aggregating annotation processor that collects {@link RestController} types
+ * across all processing rounds and generates a single
+ * {@link OpenApiMetadataProvider} implementation from their {@code @OpenApi}
+ * and {@code @OpenApiTag} annotations.
  */
 @ServiceProvider
-public final class OpenApiProcessor extends Processor {
+public final class OpenApiProcessor extends AggregatingProcessor {
 
-  private boolean generated;
+  private final Set<TypeElement> controllers = new LinkedHashSet<>();
+  private final Set<TypeElement> roots = new LinkedHashSet<>();
 
-  /**
-   * Returns the annotations whose elements this processor handles.
-   *
-   * @return the supported annotation types
-   */
   @Override
-  public Set<String> getSupportedAnnotationTypes() {
-    return Set.of(
-        RestController.class.getCanonicalName(),
-        OpenApi.class.getCanonicalName(),
-        OpenApiTag.class.getCanonicalName(),
-        OpenApiTags.class.getCanonicalName());
+  public synchronized void init(final ProcessingEnvironment processingEnv) {
+    super.init(processingEnv);
+    this.controllers.clear();
+    this.roots.clear();
   }
 
   /**
-   * Collects controller documentation and generates the metadata provider.
+   * Returns the wildcard annotation pattern so composed {@link RestController},
+   * {@code @OpenApi}, and {@code @OpenApiTag} stereotypes as well as
+   * controllers generated in later rounds are all discovered.
    *
-   * @param processing the processing context
+   * @return a set containing {@code "*"}
    */
   @Override
-  protected void process(final Processing processing) {
-    final Set<TypeElement> controllers = collectControllers(processing);
-    if (controllers.isEmpty()) {
+  public Set<String> getSupportedAnnotationTypes() {
+    return Set.of("*");
+  }
+
+  @Override
+  protected void collect(final Processing processing) {
+    for (final TypeElement root : Elements.rootTypes(
+        processing.round(), ElementKind.CLASS, ElementKind.RECORD, ElementKind.INTERFACE)) {
+      this.roots.add(root);
+      this.addOrigin(root);
+    }
+
+    for (final TypeElement type : Elements.allTypes(
+        processing.round(), ElementKind.CLASS, ElementKind.INTERFACE)) {
+      if (MergedAnnotations.from(processing, type).isPresent(RestController.class)
+          || Mirrors.of(type, RestController.class) != null) {
+        if (this.markProcessed(type)) {
+          this.controllers.add(type);
+          this.addOrigin(type);
+        }
+      }
+    }
+  }
+
+  @Override
+  protected void write(final Processing processing) {
+    if (this.controllers.isEmpty()) {
       return;
     }
 
-    if (generated) {
-      warnIgnoredControllers(controllers, processing);
-      return;
-    }
+    final Set<TypeElement> sortedControllers = new LinkedHashSet<>();
+    this.controllers.stream()
+        .sorted(Comparator.comparing(type -> type.getQualifiedName().toString()))
+        .forEach(sortedControllers::add);
 
-    final OpenApiMetadata metadata = OpenApiAnnotationReader.read(controllers, processing);
+    final OpenApiMetadata metadata = OpenApiAnnotationReader.read(sortedControllers, processing);
     if (metadata.isEmpty()) {
       return;
     }
 
-    OpenApiMetadataWriter.write(processing, controllers, metadata);
-    generated = true;
-  }
-
-  private static Set<TypeElement> collectControllers(final Processing processing) {
-    final Set<TypeElement> controllers = new LinkedHashSet<>();
-    controllers.addAll(Elements.annotatedTypes(
-        processing.round(), RestController.class, ElementKind.CLASS));
-    controllers.addAll(Elements.annotatedTypes(
-        processing.round(), RestController.class, ElementKind.INTERFACE));
-    return controllers;
-  }
-
-  private static void warnIgnoredControllers(
-      final Set<TypeElement> controllers,
-      final Processing processing) {
-    for (final TypeElement controller : controllers) {
-      if (hasOpenApiAnnotations(controller)) {
-        Diagnostics.warning(
-            processing.messager(),
-            controller,
-            "OpenAPI metadata was already generated in an earlier round; ignoring " + controller.getQualifiedName());
-      }
-    }
-  }
-
-  private static boolean hasOpenApiAnnotations(final TypeElement controller) {
-    if (Mirrors.of(controller, OpenApiTag.class) != null
-        || Mirrors.of(controller, OpenApiTags.class) != null) {
-      return true;
-    }
-
-    for (final ExecutableElement method : RouteWriter.handlerMethods(controller)) {
-      if (Mirrors.of(method, OpenApi.class) != null) {
-        return true;
-      }
-    }
-
-    return false;
+    OpenApiMetadataWriter.write(processing, sortedControllers, this.roots, metadata);
   }
 }
